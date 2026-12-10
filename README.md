@@ -1,12 +1,15 @@
 # CMS Client Bundle
 
-Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, pages, articles and banners, caches them, and ships ready-made Twig templates and a cache-clear endpoint.
+Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, pages, articles and banners, caches them, submits contact forms, and ships ready-made Twig templates and a cache-clear endpoint.
 
-![PHP](https://img.shields.io/badge/PHP-%E2%89%A5%208.4-777BB4?style=flat-square&logo=php&logoColor=white)
-![Symfony](https://img.shields.io/badge/Symfony-8.1-000000?style=flat-square&logo=symfony&logoColor=white)
-![Twig](https://img.shields.io/badge/Twig-templates-BACF29?style=flat-square&logo=twig&logoColor=black)
-![PHPUnit](https://img.shields.io/badge/PHPUnit-tests-366488?style=flat-square&logo=php&logoColor=white)
-![Composer](https://img.shields.io/badge/Composer-bundle-885630?style=flat-square&logo=composer&logoColor=white)
+**Backend**
+[![PHP >= 8.4](https://img.shields.io/badge/PHP-%E2%89%A5%208.4-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
+[![Symfony ^8.1](https://img.shields.io/badge/Symfony-%5E8.1-000000?style=flat-square&logo=symfony&logoColor=white)](https://symfony.com/)
+[![Twig templates](https://img.shields.io/badge/Twig-templates-BACF29?style=flat-square&logo=twig&logoColor=black)](https://twig.symfony.com/)
+
+**Tooling**
+[![Composer bundle](https://img.shields.io/badge/Composer-bundle-885630?style=flat-square&logo=composer&logoColor=white)](https://getcomposer.org/)
+[![PHPUnit tests](https://img.shields.io/badge/PHPUnit-tests-366488?style=flat-square&logo=php&logoColor=white)](https://phpunit.de/)
 
 ## Table of contents
 
@@ -18,13 +21,16 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 - [Testing](#testing)
 - [Architecture](#architecture)
 - [Cache clearing endpoint](#cache-clearing-endpoint)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
 - [License](#license)
 
 ## Features
 
 - JWT login against the CMS auth API (`POST login`) with the site id/token headers.
 - Services for the site (`SiteService`), pages and articles (`PageService`) and random banners (`BannerService`).
-- Typed DTOs and DTO factories for every API payload.
+- Contact form submission to the CMS (`ContactsService`).
+- Typed DTOs and DTO factories for the content and token payloads.
 - Two PSR-6 cache pools (content and banners) with configurable lifetimes; caching can be switched off.
 - `CmsService::handleRequest()` resolves a slug to a page, handles redirects and renders the Twig template.
 - Default Twig templates (`@LuckedMeCmsClient/...`) for pages and articles.
@@ -134,16 +140,53 @@ public function __invoke(?string $slug, Request $request, CmsService $cmsService
 
 The route name `web.homepage` is required: the bundle generates it for redirects. Templates can be overridden in the host application under `templates/bundles/LuckedMeCmsClientBundle/`.
 
+### Services
+
+All services can be autowired. Each method takes an optional `throwException` argument (default `false`).
+
+| Call | API request | Returns | On failure (default) |
+|------|-------------|---------|----------------------|
+| `SiteService::getSite()` | `GET` content base URL | `?SiteDTO` | `null` |
+| `PageService::getPages($query)` | `GET pages` | `PageInfoCollectionDTO` | empty collection |
+| `PageService::getArticles($query)` | `GET pages` with `type=article` | `PageInfoCollectionDTO` | empty collection |
+| `PageService::getPage($slug)` | `GET pages/{slug}` | `PageDetailsDTO`, `ArticleDetailsDTO` or `null` | `null` |
+| `BannerService::getBanner()` | `GET banners/random` | `?BannerDTO` | `null` |
+| `ContactsService::postContacts($fields, $required, $context)` | `POST contacts` | nothing | error is silently ignored |
+
+With `throwException: true`, failures raise `CommunicationException`.
+
+### Contact forms
+
+`postContacts()` sends the three arrays as the JSON keys `fields`, `required` and `context`; their contents are interpreted by the CMS API. Pass `throwException: true`, otherwise the caller cannot tell whether the submission succeeded:
+
+```php
+try {
+    $contactsService->postContacts(
+        fields: ['email' => $email, 'message' => $message],
+        required: ['email'],
+        throwException: true,
+    );
+} catch (CommunicationException $e) {
+    // show an error to the visitor
+}
+```
+
 ## Testing
 
-The repository contains one PHPUnit test, `tests/Service/AuthServiceTest.php`. The bundle does not declare PHPUnit as a dev dependency and has no `phpunit.xml`, so tests are run with the PHPUnit of an environment that has it installed:
+The only test class is `tests/Service/AuthServiceTest.php`. The bundle does not declare PHPUnit as a dev dependency and has no `phpunit.xml`, so install it first. From the repository root:
 
 ```bash
 composer require --dev phpunit/phpunit
 vendor/bin/phpunit tests
 ```
 
-Not verified in this repository: no `vendor/` directory is present here, so the commands above were not executed.
+A single test:
+
+```bash
+vendor/bin/phpunit --filter testLoginReturnsNullOnFailureByDefault tests
+```
+
+`composer require` edits `composer.json` and creates `vendor/` and `composer.lock`; do not commit those changes by accident.
 
 ## Architecture
 
@@ -155,13 +198,14 @@ src/
   DTO/          data and collection DTOs (incl. pagination meta)
   DTOFactory/   builds DTOs from API arrays
   Exception/    AppException, CommunicationException
-  Service/      AuthService, SiteService, PageService, BannerService, CmsService
+  Service/      AuthService, SiteService, PageService, BannerService,
+                ContactsService, CmsService
   translations/ messages.en_GB.yaml
 templates/      base + web/default (page, article, unavailable), layouts, navigation macro
 tests/          PHPUnit tests
 ```
 
-Flow: `CmsService` -> `SiteService` / `PageService` -> `AuthService` (token) + content HTTP client -> cache pool -> DTO factory -> DTO -> Twig. API failures are wrapped in `CommunicationException`.
+Flow: `CmsService` -> `SiteService` / `PageService` -> `AuthService` (token) + content HTTP client -> cache pool -> DTO factory -> DTO -> Twig. `ContactsService` posts directly to the API without caching. API failures are wrapped in `CommunicationException` when `throwException` is set.
 
 ## Cache clearing endpoint
 
@@ -170,6 +214,23 @@ Flow: `CmsService` -> `SiteService` / `PageService` -> `AuthService` (token) + c
 ```bash
 curl -H "X-API-KEY: $LUCKED_ME_CMS_CLIENT_SITE_TOKEN" https://example.com/lucked-me-cms-client/cache-clear
 ```
+
+## Deployment
+
+The bundle is deployed as part of the host application; it has no containers or migrations of its own.
+
+- Set the configuration variables in the production environment and keep the secrets out of version control.
+- TLS certificate verification is disabled (`verify_peer: false`) for both HTTP clients, so use the API only over a network you trust.
+- After publishing content in the CMS, call the [cache clearing endpoint](#cache-clearing-endpoint) to show it before the cache expires.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+|---------|-------|-----|
+| Every page returns 404 `Site Not Found`, even after the API is back | A failed request returns `null`, which is cached for `cache_default_lifetime` | Run `php bin/console cache:pool:clear lucked_me_cms_client.cache` in the host application |
+| The reason for an API failure is not visible | Services swallow errors by default | Call the service with `throwException: true`, for example `$siteService->getSite(true)` |
+| SEO `<meta>` tags are missing from rendered pages | `layout.main.html.twig` defines a `seo` block that `base.html.twig` does not declare | Override `templates/bundles/LuckedMeCmsClientBundle/base.html.twig` and add `{% block seo %}{% endblock %}` inside `<head>` |
+| `Unable to write in the ".../var/cache/pro_" directory` | `cache:clear` run repeatedly inside the live kernel | Use the bundle's endpoint, which runs each command in a separate process |
 
 ## License
 
