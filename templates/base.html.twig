@@ -1,15 +1,12 @@
 <!DOCTYPE html>
-{% apply spaceless %}<html
-    lang="{{ app.request.locale }}"
-    data-default-locale="{{ app.request.locale }}"
->{% endapply %}
+<html lang="{{ app.request.locale }}" data-default-locale="{{ app.request.locale }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Welcome!{% endblock %}</title>
 
     {% block stylesheets %}
-        {#{{ encore_entry_link_tags('css/main') }}#}
+        {# {{ encore_entry_link_tags('css/main') }} #}
     {% endblock %}
 
     {% block javascripts %}
