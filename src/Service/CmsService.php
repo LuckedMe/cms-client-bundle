@@ -14,10 +14,18 @@ use Twig\Environment;
 use Twig\Error\Error as TwigError;
 use LuckedMe\CmsClientBundle\Contract\Dictionary\PageType;
 
+use function array_merge;
 use function sprintf;
 
 readonly class CmsService
 {
+    public const string TEMPLATE_DEFAULT         = '@LuckedMeCmsClient/web/default/page.html.twig';
+    public const string TEMPLATE_PAGE            = self::TEMPLATE_DEFAULT;
+    public const string TEMPLATE_ARTICLE         = '@LuckedMeCmsClient/web/default/article.html.twig';
+    public const string CONTEXT_TEMPLATE_DEFAULT = 'template-default';
+    public const string CONTEXT_TEMPLATE_PAGE    = 'template-page';
+    public const string CONTEXT_TEMPLATE_ARTICLE = 'template-article';
+
     public function __construct(
         private SiteService $siteService,
         private PageService $pageService,
@@ -30,7 +38,7 @@ readonly class CmsService
      * @throws InvalidArgumentException
      * @throws TwigError
      */
-    public function handleRequest(?string $slug, Request $request): Response
+    public function handleRequest(?string $slug, Request $request, array $context = []): Response
     {
         if ((int) $request->query->get('page') === 1) {
             $params = $request->attributes->get('_route_params', []) + $request->query->all();
@@ -58,13 +66,14 @@ readonly class CmsService
         }
 
         $view = match ($page->type) {
-            PageType::Article => '@LuckedMeCmsClient/web/default/article.html.twig',
-            default           => '@LuckedMeCmsClient/web/default/page.html.twig',
+            PageType::Article => $context[self::CONTEXT_TEMPLATE_ARTICLE] ?? self::TEMPLATE_ARTICLE,
+            PageType::Page    => $context[self::CONTEXT_TEMPLATE_PAGE] ?? self::TEMPLATE_PAGE,
+            default           => $context[self::CONTEXT_TEMPLATE_DEFAULT] ?? self::TEMPLATE_DEFAULT,
         };
 
-        return new Response($this->twig->render($view, [
+        return new Response($this->twig->render($view, array_merge([
             'site' => $site,
             'page' => $page,
-        ]));
+        ], $context)));
     }
 }
