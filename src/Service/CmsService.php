@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LuckedMe\CmsClientBundle\Service;
 
+use LuckedMe\CmsClientBundle\DTO\Data\Page\ArticleDetailsDTO;
+use LuckedMe\CmsClientBundle\DTO\Data\Page\PageDetailsDTO;
+use LuckedMe\CmsClientBundle\DTO\Data\SiteDTO;
 use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,11 +38,22 @@ readonly class CmsService
     }
 
     /**
+     * @return array{0: SiteDTO|null, 1: PageDetailsDTO|ArticleDetailsDTO|null}
+     */
+    public function getPage(string $slug, ?bool $throwException = false): array
+    {
+        $site = $this->siteService->getSite($throwException);
+        $page = $this->pageService->getPage($slug, $throwException);
+
+        return [$site, $page];
+    }
+
+    /**
      * @throws InvalidArgumentException
      * @throws TwigError
      */
     public function handleRequest(
-        ?string $slug,
+        string $slug,
         Request $request,
         array $context = [],
         bool $ignoreHomepageRedirect = false,
@@ -51,16 +65,19 @@ readonly class CmsService
             return new RedirectResponse($this->urlGenerator->generate($request->attributes->get('_route'), $params));
         }
 
-        if (!$site = $this->siteService->getSite()) {
+        // resolve site and page
+        [$site, $page] = $this->getPage($slug);
+
+        if (!$site) {
             throw new NotFoundHttpException('Site Not Found');
         }
 
         // redirect from slug homepage to homepage w/o slug
-        if ($slug !== null && $site->homepage !== null && $slug === $site->homepage && !$ignoreHomepageRedirect) {
+        if ($site->homepage !== null && $slug === $site->homepage && !$ignoreHomepageRedirect) {
             return new RedirectResponse($this->urlGenerator->generate('web.homepage'), Response::HTTP_MOVED_PERMANENTLY);
         }
 
-        if (!$page = $this->pageService->getPage($slug ?? $site->homepage)) {
+        if (!$page) {
             throw new NotFoundHttpException(sprintf('Page "%s" Not Found', $slug ?? 'homepage'));
         }
 
