@@ -38,8 +38,12 @@ readonly class CmsService
      * @throws InvalidArgumentException
      * @throws TwigError
      */
-    public function handleRequest(?string $slug, Request $request, array $context = []): Response
-    {
+    public function handleRequest(
+        ?string $slug,
+        Request $request,
+        array $context = [],
+        bool $ignoreHomepageRedirect = false,
+    ): Response {
         if ((int) $request->query->get('page') === 1) {
             $params = $request->attributes->get('_route_params', []) + $request->query->all();
             unset($params['page']);
@@ -52,7 +56,7 @@ readonly class CmsService
         }
 
         // redirect from slug homepage to homepage w/o slug
-        if ($slug !== null && $site->homepage !== null && $slug === $site->homepage) {
+        if ($slug !== null && $site->homepage !== null && $slug === $site->homepage && !$ignoreHomepageRedirect) {
             return new RedirectResponse($this->urlGenerator->generate('web.homepage'), Response::HTTP_MOVED_PERMANENTLY);
         }
 
