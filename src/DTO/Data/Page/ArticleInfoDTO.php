@@ -17,6 +17,7 @@ readonly class ArticleInfoDTO
         public string $slug,
         public PageType $type,
         public ?string $title,
+        public ?string $subTitle,
         public ?string $imageAlt,
         public ?string $image,
         public ?string $description,

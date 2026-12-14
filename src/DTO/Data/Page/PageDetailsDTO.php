@@ -22,6 +22,7 @@ readonly class PageDetailsDTO
         public PageType $type,
         public ?bool $isHomepage,
         public ?string $title,
+        public ?string $subTitle,
         public ?string $content,
         public ?string $relatedArticlesTitle,
         public ?array $relatedArticles = [],

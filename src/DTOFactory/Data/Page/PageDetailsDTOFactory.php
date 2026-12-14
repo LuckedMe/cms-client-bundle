@@ -24,6 +24,7 @@ readonly class PageDetailsDTOFactory
             type: PageType::Page,
             isHomepage: $data['is_homepage'] ?? null,
             title: $data['title'] ?? null,
+            subTitle: $data['sub_title'] ?? null,
             content: $data['content'] ?? null,
             relatedArticlesTitle: $data['related_articles_title'] ?? null,
             relatedArticles: $this->articleInfoDTOFactory->fromAPICollection($data['related_articles'] ?? []),

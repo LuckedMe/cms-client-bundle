@@ -18,6 +18,7 @@ readonly class ArticleDetailsDTOFactory
             slug: $data['slug'] ?? '',
             type: PageType::Article,
             title: $data['title'] ?? null,
+            subTitle: $data['sub_title'] ?? null,
             imageAlt: $data['image_alt'] ?? null,
             image: $data['image'] ?? null,
             description: $data['description'] ?? null,
