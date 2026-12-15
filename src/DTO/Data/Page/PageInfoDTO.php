@@ -19,8 +19,9 @@ readonly class PageInfoDTO
         public ?bool $isHomepage,
         public ?string $title,
         public ?string $subTitle,
+        public ?string $description,
         public ?string $content,
-        public ?string $sources,
+        public ?string $subContent,
     ) {
     }
 }

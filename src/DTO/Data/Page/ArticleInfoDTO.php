@@ -22,7 +22,7 @@ readonly class ArticleInfoDTO
         public ?string $image,
         public ?string $description,
         public ?string $content,
-        public ?string $sources,
+        public ?string $subContent,
     ) {
     }
 }

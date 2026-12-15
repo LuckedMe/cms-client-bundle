@@ -32,7 +32,7 @@ readonly class ArticleInfoDTOFactory
             image: $data['image'] ?? null,
             description: $data['description'] ?? null,
             content: $data['content'] ?? null,
-            sources: $data['sources'] ?? null,
+            subContent: $data['sub_content'] ?? null,
         );
     }
 }

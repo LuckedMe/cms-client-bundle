@@ -29,8 +29,9 @@ readonly class PageInfoDTOFactory
             isHomepage: $data['is_homepage'] ?? false,
             title: $data['title'] ?? null,
             subTitle: $data['sub_title'] ?? null,
+            description: $data['description'] ?? null,
             content: $data['content'] ?? null,
-            sources: $data['sources'] ?? null,
+            subContent: $data['sub_content'] ?? null,
         );
     }
 }

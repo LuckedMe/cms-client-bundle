@@ -23,7 +23,7 @@ readonly class ArticleDetailsDTO
         public ?string $image,
         public ?string $description,
         public ?string $content,
-        public ?string $sources,
+        public ?string $subContent,
         public ?string $redirect,
         public ?string $codeBlock,
         public ?string $metaTitle,

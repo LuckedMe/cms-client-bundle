@@ -23,7 +23,7 @@ readonly class ArticleDetailsDTOFactory
             image: $data['image'] ?? null,
             description: $data['description'] ?? null,
             content: $data['content'] ?? null,
-            sources: $data['sources'] ?? null,
+            subContent: $data['sub_content'] ?? null,
             redirect: $data['redirect'] ?? null,
             codeBlock: $data['code_block'] ?? null,
             metaTitle: $data['meta_title'] ?? null,
