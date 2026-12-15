@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LuckedMe\CmsClientBundle\Service;
 
+use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
@@ -22,6 +23,7 @@ final readonly class ContactsService
 
         #[Autowire(service: 'lucked_me_cms_client.content.http_client')]
         private HttpClientInterface $httpClient,
+        private LocaleProviderInterface $localeProvider,
     ) {
     }
 
@@ -35,6 +37,7 @@ final readonly class ContactsService
             $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
             $request = $this->httpClient->request('POST', 'contacts', [
                 'auth_bearer' => $token->token,
+                'headers'     => ['Accept-Language' => $this->localeProvider->getLocale()],
                 'json' => [
                     'fields'   => $fields,
                     'required' => $required,

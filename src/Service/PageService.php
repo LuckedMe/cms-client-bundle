@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LuckedMe\CmsClientBundle\Service;
 
+use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
@@ -41,6 +42,7 @@ final readonly class PageService
 
         #[Autowire(service: 'lucked_me_cms_client.content.http_client')]
         private HttpClientInterface $httpClient,
+        private LocaleProviderInterface $localeProvider,
     ) {
     }
 
@@ -53,17 +55,19 @@ final readonly class PageService
 
     public function getPages(array $query = [], ?bool $throwException = false): PageInfoCollectionDTO
     {
-        $key = sha1('site-pages' . ($query ? '-' . json_encode($query) : ''));
+        $locale = $this->localeProvider->getLocale();
+        $key    = sha1('site-pages-' . $locale . ($query ? '-' . json_encode($query) : ''));
 
         if (!$this->caching) {
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($query, $throwException): PageInfoCollectionDTO {
+        return $this->cache->get($key, function () use ($query, $locale, $throwException): PageInfoCollectionDTO {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', 'pages', [
                     'auth_bearer' => $token->token,
+                    'headers'     => ['Accept-Language' => $locale],
                     'query'       => $query,
                 ]);
 
@@ -99,17 +103,19 @@ final readonly class PageService
 
     public function getPage(string $slug, ?bool $throwException = false): PageDetailsDTO|ArticleDetailsDTO|null
     {
-        $key = sha1('site-page-slug-' . $slug);
+        $locale = $this->localeProvider->getLocale();
+        $key    = sha1('site-page-slug-' . $locale . '-' . $slug);
 
         if (!$this->caching) {
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($slug, $throwException): PageDetailsDTO|ArticleDetailsDTO|null {
+        return $this->cache->get($key, function () use ($slug, $locale, $throwException): PageDetailsDTO|ArticleDetailsDTO|null {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', "pages/{$slug}", [
                     'auth_bearer' => $token->token,
+                    'headers'     => ['Accept-Language' => $locale],
                 ]);
 
                 $response = $request->toArray();

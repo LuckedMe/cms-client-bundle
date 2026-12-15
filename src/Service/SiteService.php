@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LuckedMe\CmsClientBundle\Service;
 
+use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -35,6 +36,7 @@ final readonly class SiteService
 
         #[Autowire(service: 'lucked_me_cms_client.content.http_client')]
         private HttpClientInterface $httpClient,
+        private LocaleProviderInterface $localeProvider,
     ) {
     }
 
@@ -43,17 +45,19 @@ final readonly class SiteService
      */
     public function getSite(?bool $throwException = false): ?SiteDTO
     {
-        $key = sha1('site');
+        $locale = $this->localeProvider->getLocale();
+        $key    = sha1('site-' . $locale);
 
         if (!$this->caching) {
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($throwException): ?SiteDTO {
+        return $this->cache->get($key, function () use ($locale, $throwException): ?SiteDTO {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', '', [
                     'auth_bearer' => $token->token,
+                    'headers'     => ['Accept-Language' => $locale],
                 ]);
 
                 $response = $request->toArray();

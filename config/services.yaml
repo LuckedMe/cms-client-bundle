@@ -10,3 +10,6 @@ services:
             - '../src/DTO/'
             - '../src/Exception/'
             - '../src/LuckedMeCmsClientBundle.php'
+
+    # an application with several languages aliases this to its own provider
+    LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface: '@LuckedMe\CmsClientBundle\Locale\ConfiguredLocaleProvider'

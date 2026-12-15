@@ -171,9 +171,19 @@ try {
 }
 ```
 
+## Languages
+
+Content is asked for in the `locale` option (`Accept-Language`) and cached per language. An application with
+several languages aliases `LocaleProviderInterface` to its own service:
+
+```yaml
+services:
+    LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface: '@App\Your\LocaleProvider'
+```
+
 ## Testing
 
-The only test class is `tests/Service/AuthServiceTest.php`. The bundle does not declare PHPUnit as a dev dependency and has no `phpunit.xml`, so install it first. From the repository root:
+The tests are in `tests/Service/`. The bundle does not declare PHPUnit as a dev dependency and has no `phpunit.xml`, so install it first. From the repository root:
 
 ```bash
 composer require --dev phpunit/phpunit
