@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LuckedMe\CmsClientBundle\Service;
+
+use LuckedMe\CmsClientBundle\DTO\Data\FaqDTO;
+use LuckedMe\CmsClientBundle\DTOFactory\Data\FaqDTOFactory;
+use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Throwable;
+use LuckedMe\CmsClientBundle\Exception\CommunicationException;
+use LuckedMe\CmsClientBundle\Service\Traits\ResolveErrorsDetailsTrait;
+
+final readonly class FaqService
+{
+    use ResolveErrorsDetailsTrait;
+
+    public function __construct(
+        private AuthService $auth,
+        private FaqDTOFactory $faqDTOFactory,
+
+        #[Autowire(param: 'lucked_me_cms_client.caching')]
+        private bool $caching,
+
+        #[Autowire(service: 'lucked_me_cms_client.banner.cache')]
+        private CacheInterface $cache,
+
+        #[Autowire(service: 'lucked_me_cms_client.content.http_client')]
+        private HttpClientInterface $httpClient,
+        private LocaleProviderInterface $localeProvider,
+    ) {
+    }
+
+    public function getFaq(string $faqId, ?bool $throwException = false): ?FaqDTO
+    {
+        $locale = $this->localeProvider->getLocale();
+        $key    = sha1('site-faq-' . $locale . '-' . $faqId);
+
+        if (!$this->caching) {
+            $this->cache->delete($key);
+        }
+
+        return $this->cache->get($key, function () use ($locale, $faqId, $throwException): ?FaqDTO {
+            try {
+                $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
+                $request = $this->httpClient->request('GET', "faqs/{$faqId}", [
+                    'auth_bearer' => $token->token,
+                    'headers'     => ['Accept-Language' => $locale],
+                ]);
+
+                $response = $request->toArray();
+            } catch (HttpExceptionInterface|TransportExceptionInterface|DecodingExceptionInterface|Throwable $e) {
+                $response = $e instanceof HttpExceptionInterface ? $e->getResponse() : null;
+                $code     = $e instanceof HttpExceptionInterface ? $response->getStatusCode() : 0;
+                $errors   = $response ? $this->errorsDetailsAsString($response) : null;
+
+                if ($throwException) {
+                    throw new CommunicationException($errors ?? $e->getMessage(), $code, $e);
+                }
+
+                return null;
+            }
+
+            return $this->faqDTOFactory->fromAPI($response);
+        });
+    }
+}
