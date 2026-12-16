@@ -7,6 +7,7 @@ namespace LuckedMe\CmsClientBundle\Service;
 use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -62,7 +63,7 @@ final readonly class PageService
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($query, $locale, $throwException): PageInfoCollectionDTO {
+        return $this->cache->get($key, function (ItemInterface $cacheItem, bool &$save) use ($query, $locale, $throwException): PageInfoCollectionDTO {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', 'pages', [
@@ -76,6 +77,9 @@ final readonly class PageService
                 $response = $e instanceof HttpExceptionInterface ? $e->getResponse() : null;
                 $code     = $e instanceof HttpExceptionInterface ? $response->getStatusCode() : 0;
                 $errors   = $response ? $this->errorsDetailsAsString($response) : null;
+
+                // a failure is not an answer of the CMS: it is asked again next time
+                $save = false;
 
                 if ($throwException) {
                     throw new CommunicationException($errors ?? $e->getMessage(), $code, $e);
@@ -110,7 +114,7 @@ final readonly class PageService
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($slug, $locale, $throwException): PageDetailsDTO|ArticleDetailsDTO|null {
+        return $this->cache->get($key, function (ItemInterface $cacheItem, bool &$save) use ($slug, $locale, $throwException): PageDetailsDTO|ArticleDetailsDTO|null {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', "pages/{$slug}", [
@@ -123,6 +127,9 @@ final readonly class PageService
                 $response = $e instanceof HttpExceptionInterface ? $e->getResponse() : null;
                 $code     = $e instanceof HttpExceptionInterface ? $response->getStatusCode() : 0;
                 $errors   = $response ? $this->errorsDetailsAsString($response) : null;
+
+                // only an answer of the CMS is kept: that it has no such item is one, a failure to ask is not
+                $save = $e instanceof HttpExceptionInterface && $code === 404;
 
                 if ($throwException) {
                     throw new CommunicationException($errors ?? $e->getMessage(), $code, $e);

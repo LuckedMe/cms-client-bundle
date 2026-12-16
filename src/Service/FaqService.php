@@ -9,6 +9,7 @@ use LuckedMe\CmsClientBundle\DTOFactory\Data\FaqDTOFactory;
 use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -46,7 +47,7 @@ final readonly class FaqService
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($locale, $faqId, $throwException): ?FaqDTO {
+        return $this->cache->get($key, function (ItemInterface $cacheItem, bool &$save) use ($locale, $faqId, $throwException): ?FaqDTO {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', "faqs/{$faqId}", [
@@ -59,6 +60,9 @@ final readonly class FaqService
                 $response = $e instanceof HttpExceptionInterface ? $e->getResponse() : null;
                 $code     = $e instanceof HttpExceptionInterface ? $response->getStatusCode() : 0;
                 $errors   = $response ? $this->errorsDetailsAsString($response) : null;
+
+                // only an answer of the CMS is kept: that it has no such item is one, a failure to ask is not
+                $save = $e instanceof HttpExceptionInterface && $code === 404;
 
                 if ($throwException) {
                     throw new CommunicationException($errors ?? $e->getMessage(), $code, $e);

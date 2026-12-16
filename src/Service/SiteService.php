@@ -8,6 +8,7 @@ use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -52,7 +53,7 @@ final readonly class SiteService
             $this->cache->delete($key);
         }
 
-        return $this->cache->get($key, function () use ($locale, $throwException): ?SiteDTO {
+        return $this->cache->get($key, function (ItemInterface $cacheItem, bool &$save) use ($locale, $throwException): ?SiteDTO {
             try {
                 $token   = $this->auth->login($throwException) ?? throw new CommunicationException('Authentication failed');
                 $request = $this->httpClient->request('GET', '', [
@@ -65,6 +66,9 @@ final readonly class SiteService
                 $response = $e instanceof HttpExceptionInterface ? $e->getResponse() : null;
                 $code     = $e instanceof HttpExceptionInterface ? $response->getStatusCode() : 0;
                 $errors   = $response ? $this->errorsDetailsAsString($response) : null;
+
+                // a failure is not an answer of the CMS: it is asked again next time
+                $save = false;
 
                 if ($throwException) {
                     throw new CommunicationException($errors ?? $e->getMessage(), $code, $e);

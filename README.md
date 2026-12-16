@@ -32,6 +32,7 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 - Contact form submission to the CMS (`ContactsService`).
 - Typed DTOs and DTO factories for the content and token payloads.
 - Two PSR-6 cache pools (content and banners) with configurable lifetimes; caching can be switched off.
+- Failed requests are not cached, so content comes back as soon as the CMS does. A missing page, banner or FAQ (404) is an answer and is cached.
 - `CmsService::handleRequest()` resolves a slug to a page, handles redirects and renders the Twig template.
 - Default Twig templates (`@LuckedMeCmsClient/...`) for pages and articles.
 - Protected HTTP endpoint that clears the application and bundle caches.
