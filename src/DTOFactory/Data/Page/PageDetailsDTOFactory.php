@@ -40,7 +40,7 @@ readonly class PageDetailsDTOFactory
             ogImage: $data['og_image'] ?? null,
             indexed: $data['indexed'] ?? null,
             sitemapChangeFrequency: PageSitemapChangeFrequency::tryFrom((string) ($data['sitemap_change_frequency'] ?? '')) ?? PageSitemapChangeFrequency::DEFAULT,
-            sitemapPriority: PageSitemapPriority::tryFrom((string) ($data['sitemap_priority'] ?? '')) ?? PageSitemapPriority::DEFAULT,
+            sitemapPriority: PageSitemapPriority::fromAPI($data['sitemap_priority'] ?? null),
         );
     }
 }

@@ -5,12 +5,12 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.4",
-        "symfony/framework-bundle": "^8.1",
-        "symfony/http-client": "^8.1",
-        "symfony/process": "^8.1",
-        "symfony/string": "^8.1",
-        "symfony/twig-bundle": "^8.1",
-        "symfony/yaml": "^8.1"
+        "symfony/framework-bundle": "^8.2",
+        "symfony/http-client": "^8.2",
+        "symfony/process": "^8.2",
+        "symfony/string": "^8.2",
+        "symfony/twig-bundle": "^8.2",
+        "symfony/yaml": "^8.2"
     },
     "autoload": {
         "psr-4": {

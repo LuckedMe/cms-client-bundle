@@ -12,6 +12,7 @@ use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\ArticleInfoDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\PageDetailsDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\PageInfoDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\SiteDTOFactory;
+use LuckedMe\CmsClientBundle\DTOFactory\Data\SitemapItemDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\TokenDTOFactory;
 use LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface;
 use LuckedMe\CmsClientBundle\Service\AuthService;
@@ -47,7 +48,7 @@ final class LocaleTest extends TestCase
     public function testTheSiteIsFetchedAndCachedPerLocale(): void
     {
         $links   = new LinkDTOFactory($this->createStub(UrlGeneratorInterface::class));
-        $service = new SiteService($this->auth(), new SiteDTOFactory(new NavigationDTOFactory($links)), true, new ArrayAdapter(), $this->content(['domain' => 'cms.test', 'title' => '%s']), $this->locale);
+        $service = new SiteService($this->auth(), new SiteDTOFactory(new NavigationDTOFactory($links)), new SitemapItemDTOFactory(), true, new ArrayAdapter(), $this->content(['domain' => 'cms.test', 'title' => '%s']), $this->locale);
 
         $this->assertPerLocale(static fn () => $service->getSite()?->title);
     }

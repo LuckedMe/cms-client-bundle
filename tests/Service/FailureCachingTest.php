@@ -22,6 +22,7 @@ use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\ArticleInfoDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\PageDetailsDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\Page\PageInfoDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\SiteDTOFactory;
+use LuckedMe\CmsClientBundle\DTOFactory\Data\SitemapItemDTOFactory;
 use LuckedMe\CmsClientBundle\DTOFactory\Data\TokenDTOFactory;
 use LuckedMe\CmsClientBundle\Locale\ConfiguredLocaleProvider;
 use LuckedMe\CmsClientBundle\Service\AuthService;
@@ -44,7 +45,7 @@ final class FailureCachingTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function reads(): iterable
     {
-        foreach (['site', 'page', 'pages', 'banner', 'faq'] as $read) {
+        foreach (['site', 'sitemap', 'page', 'pages', 'banner', 'faq'] as $read) {
             yield $read => [$read];
         }
     }
@@ -138,7 +139,8 @@ final class FailureCachingTest extends TestCase
         $pages = static fn (): PageService => new PageService($auth, new PageInfoDTOFactory(), new PageDetailsDTOFactory($info), $info, new ArticleDetailsDTOFactory(), true, $cache, $cms, $locale);
 
         return match ($read) {
-            'site'   => fn () => (new SiteService($auth, new SiteDTOFactory(new NavigationDTOFactory(new LinkDTOFactory($this->createStub(UrlGeneratorInterface::class)))), true, $cache, $cms, $locale))->getSite(),
+            'site'   => fn () => (new SiteService($auth, new SiteDTOFactory(new NavigationDTOFactory(new LinkDTOFactory($this->createStub(UrlGeneratorInterface::class)))), new SitemapItemDTOFactory(), true, $cache, $cms, $locale))->getSite(),
+            'sitemap' => fn () => (new SiteService($auth, new SiteDTOFactory(new NavigationDTOFactory(new LinkDTOFactory($this->createStub(UrlGeneratorInterface::class)))), new SitemapItemDTOFactory(), true, $cache, $cms, $locale))->getSitemap()->items ?: null,
             'page'   => fn () => $pages()->getPage('about'),
             'pages'  => fn () => $pages()->getPages()->items ?: null,
             'banner' => fn () => (new BannerService($auth, new BannerDTOFactory(new LinkDTOFactory($this->createStub(UrlGeneratorInterface::class))), true, $cache, $cms, $locale))->getBanner(),

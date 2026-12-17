@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace LuckedMe\CmsClientBundle\DTO\Collection;
 
-readonly class SitemapCollectionDTO
+use LuckedMe\CmsClientBundle\DTO\Data\SitemapItemDTO;
+
+final readonly class SitemapCollectionDTO
 {
     public function __construct(
         /** @var SitemapItemDTO[] */
-        public array $items,
+        public array $items = [],
     ) {
     }
 }

@@ -1,10 +1,10 @@
 # CMS Client Bundle
 
-Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, pages, articles, banners and FAQs, caches them, submits contact forms, and ships ready-made Twig templates and a cache-clear endpoint.
+Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, sitemap, pages, articles, banners and FAQs, caches them, submits contact forms, and ships ready-made Twig templates and a cache-clear endpoint.
 
 **Backend**
 [![PHP >= 8.4](https://img.shields.io/badge/PHP-%E2%89%A5%208.4-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
-[![Symfony ^8.1](https://img.shields.io/badge/Symfony-%5E8.1-000000?style=flat-square&logo=symfony&logoColor=white)](https://symfony.com/)
+[![Symfony ^8.2](https://img.shields.io/badge/Symfony-%5E8.2-000000?style=flat-square&logo=symfony&logoColor=white)](https://symfony.com/)
 [![Twig templates](https://img.shields.io/badge/Twig-templates-BACF29?style=flat-square&logo=twig&logoColor=black)](https://twig.symfony.com/)
 
 **Tooling**
@@ -28,6 +28,7 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 
 - JWT login against the CMS auth API (`POST login`) with the site id/token headers.
 - Services for the site (`SiteService`), pages and articles (`PageService`), random banners (`BannerService`) and FAQs (`FaqService`).
+- Sitemap of the site as a flat list or a tree, with change frequency, priority and last update per page (`SiteService::getSitemap()`).
 - Contact form submission to the CMS (`ContactsService`).
 - Typed DTOs and DTO factories for the content and token payloads.
 - Two cache pools (content, and banners with FAQs) with configurable lifetimes; caching can be switched off.
@@ -41,16 +42,16 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 | Layer | Technology | Version | Purpose |
 |-------|------------|---------|---------|
 | Language | PHP | `>=8.4` | Runtime |
-| Framework | `symfony/framework-bundle` | `^8.1` | Bundle host, DI, routing, cache |
-| HTTP | `symfony/http-client` | `^8.1` | Calls to the CMS API |
-| Templates | `symfony/twig-bundle` | `^8.1` | Default page/article templates |
-| Process | `symfony/process` | `^8.1` | Runs console commands in the cache-clear endpoint |
-| Strings | `symfony/string` | `^8.1` | Output cleanup |
-| Config | `symfony/yaml` | `^8.1` | YAML config and translations |
+| Framework | `symfony/framework-bundle` | `^8.2` | Bundle host, DI, routing, cache |
+| HTTP | `symfony/http-client` | `^8.2` | Calls to the CMS API |
+| Templates | `symfony/twig-bundle` | `^8.2` | Default page/article templates |
+| Process | `symfony/process` | `^8.2` | Runs console commands in the cache-clear endpoint |
+| Strings | `symfony/string` | `^8.2` | Output cleanup |
+| Config | `symfony/yaml` | `^8.2` | YAML config and translations |
 
 ## Quick start
 
-Prerequisites: PHP 8.4+, Composer, a Symfony 8.1 application, access to the CMS auth and content APIs.
+Prerequisites: PHP 8.4+, Composer, a Symfony 8.2 application, access to the CMS auth and content APIs.
 
 1. The package is not on Packagist; add the repository to the host application's `composer.json`:
 
@@ -154,6 +155,7 @@ All services can be autowired. Each method takes an optional `throwException` ar
 | Call | API request | Returns | On failure (default) |
 |------|-------------|---------|----------------------|
 | `SiteService::getSite()` | `GET` content base URL | `?SiteDTO` | `null` |
+| `SiteService::getSitemap($isTree)` | `GET sitemap`, with `is_tree=1` for the tree | `SitemapCollectionDTO` | empty collection |
 | `PageService::getPages($query)` | `GET pages` | `PageInfoCollectionDTO` | empty collection |
 | `PageService::getArticles($query)` | `GET pages` with `type=article` | `PageInfoCollectionDTO` | empty collection |
 | `PageService::getPage($slug)` | `GET pages/{slug}` | `PageDetailsDTO`, `ArticleDetailsDTO` or `null` | `null` |
@@ -162,6 +164,31 @@ All services can be autowired. Each method takes an optional `throwException` ar
 | `ContactsService::postContacts($fields, $required, $context)` | `POST contacts` | nothing | error is silently ignored |
 
 With `throwException: true`, failures raise `CommunicationException`.
+
+### Sitemap
+
+`getSitemap()` returns a `SitemapCollectionDTO` whose `items` are `SitemapItemDTO` objects:
+
+| Property | Type |
+|----------|------|
+| `id` | `string` |
+| `slug` | `?string` |
+| `isHomepage`, `indexed` | `bool` |
+| `sitemapChangeFrequency` | `PageSitemapChangeFrequency` (default `weekly`) |
+| `sitemapPriority` | `PageSitemapPriority` (default `0.5`) |
+| `updatedAt` | `?DateTimeImmutable` |
+| `children` | `SitemapItemDTO[]`, filled only for the tree |
+
+```php
+$flat = $siteService->getSitemap();
+$tree = $siteService->getSitemap(isTree: true); // related articles are the children of their page
+```
+
+The bundle does not render `sitemap.xml`; the host application builds it from these items.
+
+### Site code blocks
+
+`SiteDTO` has `codeBlockHeader`, `codeBlockContent` and `codeBlockBottom`. The default templates render only the page's `codeBlock`, so output the site blocks in your own templates.
 
 ### Contact forms
 
@@ -212,7 +239,16 @@ A single test:
 vendor/bin/phpunit --filter testLoginReturnsNullOnFailureByDefault tests
 ```
 
-`composer require` edits `composer.json` and creates `vendor/` and `composer.lock`; do not commit those changes by accident.
+Without a local PHP installation, the same run works in Docker on a throwaway copy of the repository:
+
+```bash
+tmp=$(mktemp -d)
+cp -r composer.json config src templates tests "$tmp"
+docker run --rm -u "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp -v "$tmp":/app -w /app composer:latest \
+    sh -c 'composer require --dev phpunit/phpunit && vendor/bin/phpunit tests'
+```
+
+In the repository itself, `composer require` edits `composer.json` and creates `vendor/` and `composer.lock`; do not commit those changes by accident.
 
 ## Architecture
 

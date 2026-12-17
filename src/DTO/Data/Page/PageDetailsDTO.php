@@ -27,7 +27,7 @@ readonly class PageDetailsDTO
         public ?string $content,
         public ?string $subContent,
         public ?string $relatedArticlesTitle,
-        public ?array $relatedArticles = [],
+        public ?array $relatedArticles,
         public ?string $redirect,
         public ?string $codeBlock,
         public ?string $metaTitle,

@@ -22,4 +22,10 @@ enum PageSitemapPriority: string
     case Priority08 = '0.8';
     case Priority09 = '0.9';
     case Priority10 = '1.0';
+
+    /** The API sends a number, and 1.0 cast to a string is "1": it has to be formatted to match. */
+    public static function fromAPI(mixed $value): self
+    {
+        return (is_numeric($value) ? self::tryFrom(number_format((float) $value, 1)) : null) ?? self::DEFAULT;
+    }
 }
