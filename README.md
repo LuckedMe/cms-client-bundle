@@ -1,6 +1,6 @@
 # CMS Client Bundle
 
-Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, pages, articles and banners, caches them, submits contact forms, and ships ready-made Twig templates and a cache-clear endpoint.
+Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render content from the CMS admin API: it authenticates against the API, fetches the site, pages, articles, banners and FAQs, caches them, submits contact forms, and ships ready-made Twig templates and a cache-clear endpoint.
 
 **Backend**
 [![PHP >= 8.4](https://img.shields.io/badge/PHP-%E2%89%A5%208.4-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
@@ -20,7 +20,6 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 - [Usage](#usage)
 - [Testing](#testing)
 - [Architecture](#architecture)
-- [Cache clearing endpoint](#cache-clearing-endpoint)
 - [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
@@ -28,10 +27,10 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 ## Features
 
 - JWT login against the CMS auth API (`POST login`) with the site id/token headers.
-- Services for the site (`SiteService`), pages and articles (`PageService`) and random banners (`BannerService`).
+- Services for the site (`SiteService`), pages and articles (`PageService`), random banners (`BannerService`) and FAQs (`FaqService`).
 - Contact form submission to the CMS (`ContactsService`).
 - Typed DTOs and DTO factories for the content and token payloads.
-- Two PSR-6 cache pools (content and banners) with configurable lifetimes; caching can be switched off.
+- Two cache pools (content, and banners with FAQs) with configurable lifetimes; caching can be switched off.
 - Failed requests are not cached, so content comes back as soon as the CMS does. A missing page, banner or FAQ (404) is an answer and is cached.
 - `CmsService::handleRequest()` resolves a slug to a page, handles redirects and renders the Twig template.
 - Default Twig templates (`@LuckedMeCmsClient/...`) for pages and articles.
@@ -46,7 +45,7 @@ Symfony bundle (`lucked-me/cms-client-bundle`) that lets a Symfony site render c
 | HTTP | `symfony/http-client` | `^8.1` | Calls to the CMS API |
 | Templates | `symfony/twig-bundle` | `^8.1` | Default page/article templates |
 | Process | `symfony/process` | `^8.1` | Runs console commands in the cache-clear endpoint |
-| Strings | `symfony/string` | `8.1.*` | Output cleanup |
+| Strings | `symfony/string` | `^8.1` | Output cleanup |
 | Config | `symfony/yaml` | `^8.1` | YAML config and translations |
 
 ## Quick start
@@ -86,19 +85,19 @@ Prerequisites: PHP 8.4+, Composer, a Symfony 8.1 application, access to the CMS 
 
 The bundle alias is `lucked_me_cms_client`.
 
-| Option | Default | Meaning |
-|--------|---------|---------|
-| `api_auth_url` | required | Base URL of the CMS auth API |
-| `api_content_url` | required | Base URL of the CMS content API |
-| `locale` | `en_GB` | Sent as `Accept-Language` |
-| `site_id` | required | Sent as `X-Site-Id` |
-| `site_token` | required, **secret** | Sent as `X-Site-Token`; also the `X-API-KEY` for the cache-clear endpoint |
-| `client_username` | required, **secret** | API login |
-| `client_password` | required, **secret** | API password |
-| `caching` | `true` | Enable the cache pools |
-| `cache_default_lifetime` | `86400` | Lifetime in seconds of the content pool |
-| `cache_banner_lifetime` | `3600` | Lifetime in seconds of the banner pool |
-| `cache_clear_pools` | `[]` | Extra cache pools cleared by the cache-clear endpoint |
+| Option | Environment variable (as in the example) | Default | Meaning |
+|--------|------------------------------------------|---------|---------|
+| `api_auth_url` | `LUCKED_ME_CMS_CLIENT_API_AUTH_URL` | required | Base URL of the CMS auth API |
+| `api_content_url` | `LUCKED_ME_CMS_CLIENT_API_CONTENT_URL` | required | Base URL of the CMS content API |
+| `locale` | `LUCKED_ME_CMS_CLIENT_LOCALE` | `en_GB` | Sent as `Accept-Language` |
+| `site_id` | `LUCKED_ME_CMS_CLIENT_SITE_ID` | required | Sent as `X-Site-Id` |
+| `site_token` | `LUCKED_ME_CMS_CLIENT_SITE_TOKEN` | required, **secret** | Sent as `X-Site-Token`; also the `X-API-KEY` for the cache-clear endpoint |
+| `client_username` | `LUCKED_ME_CMS_CLIENT_CLIENT_USERNAME` | required, **secret** | API login |
+| `client_password` | `LUCKED_ME_CMS_CLIENT_CLIENT_PASSWORD` | required, **secret** | API password |
+| `caching` | `LUCKED_ME_CMS_CLIENT_CACHING` | `true` | Enable the cache pools |
+| `cache_default_lifetime` | `LUCKED_ME_CMS_CLIENT_CACHE_DEFAULT_LIFETIME` | `86400` | Lifetime in seconds of the content pool |
+| `cache_banner_lifetime` | `LUCKED_ME_CMS_CLIENT_CACHE_BANNER_LIFETIME` | `3600` | Lifetime in seconds of the banner pool (banners and FAQs) |
+| `cache_clear_pools` | none | `[]` | Extra cache pools cleared by the cache-clear endpoint |
 
 Example wiring through environment variables (values come from `.env.local` or the server environment; never commit secrets):
 
@@ -121,14 +120,20 @@ The bundle prepends two scoped HTTP clients (`lucked_me_cms_client.auth.http_cli
 
 ## Usage
 
-The bundle does not define the public site route itself. The host application owns it and delegates to `CmsService`:
+The bundle does not define the public site route itself. The host application owns it and delegates to `CmsService`. `handleRequest()` needs a slug, so the homepage route passes the homepage slug of the site:
 
 ```php
 #[Route(path: '', name: 'web.homepage', methods: ['GET'])]
 #[Route(path: '/{slug}', name: 'web.cms', requirements: ['slug' => Requirement::ASCII_SLUG], methods: ['GET', 'POST'])]
-public function __invoke(?string $slug, Request $request, CmsService $cmsService): Response
+public function __invoke(Request $request, CmsService $cmsService, SiteService $siteService, ?string $slug = null): Response
 {
-    return $cmsService->handleRequest($slug, $request);
+    if ($slug !== null) {
+        return $cmsService->handleRequest($slug, $request);
+    }
+
+    $homepage = $siteService->getSite()?->homepage ?? throw new NotFoundHttpException('Homepage Not Found');
+
+    return $cmsService->handleRequest($homepage, $request, ignoreHomepageRedirect: true);
 }
 ```
 
@@ -136,7 +141,8 @@ public function __invoke(?string $slug, Request $request, CmsService $cmsService
 
 - redirects `?page=1` to the URL without `page`;
 - returns 404 when the site or the page is missing;
-- redirects the homepage slug to the route `web.homepage` (301) and pages with a `redirect` target (301);
+- redirects the homepage slug to the route `web.homepage` (301), unless `ignoreHomepageRedirect` is `true`;
+- redirects a page with a `redirect` target (301), except the page flagged as homepage;
 - renders `@LuckedMeCmsClient/web/default/article.html.twig` for articles and `.../page.html.twig` for everything else.
 
 The route name `web.homepage` is required: the bundle generates it for redirects. Templates can be overridden in the host application under `templates/bundles/LuckedMeCmsClientBundle/`.
@@ -152,6 +158,7 @@ All services can be autowired. Each method takes an optional `throwException` ar
 | `PageService::getArticles($query)` | `GET pages` with `type=article` | `PageInfoCollectionDTO` | empty collection |
 | `PageService::getPage($slug)` | `GET pages/{slug}` | `PageDetailsDTO`, `ArticleDetailsDTO` or `null` | `null` |
 | `BannerService::getBanner()` | `GET banners/random` | `?BannerDTO` | `null` |
+| `FaqService::getFaq($faqId)` | `GET faqs/{faqId}` | `?FaqDTO` | `null` |
 | `ContactsService::postContacts($fields, $required, $context)` | `POST contacts` | nothing | error is silently ignored |
 
 With `throwException: true`, failures raise `CommunicationException`.
@@ -172,7 +179,7 @@ try {
 }
 ```
 
-## Languages
+### Languages
 
 Content is asked for in the `locale` option (`Accept-Language`) and cached per language. An application with
 several languages aliases `LocaleProviderInterface` to its own service:
@@ -180,6 +187,14 @@ several languages aliases `LocaleProviderInterface` to its own service:
 ```yaml
 services:
     LuckedMe\CmsClientBundle\Locale\LocaleProviderInterface: '@App\Your\LocaleProvider'
+```
+
+### Cache clearing endpoint
+
+`/lucked-me-cms-client/cache-clear` (route `lucked_me_cms_client.cache.clear`) requires the header `X-API-KEY` equal to `site_token`; otherwise it responds `403`. It runs `cache:clear` and `cache:pool:clear` (for the two bundle pools plus `cache_clear_pools`, only pools that exist) as separate processes and returns a JSON list of `{code, command, output, errors}`. Status is `200`, or `207` when any command failed. The host application must provide `bin/console`.
+
+```bash
+curl -H "X-API-KEY: $LUCKED_ME_CMS_CLIENT_SITE_TOKEN" https://example.com/lucked-me-cms-client/cache-clear
 ```
 
 ## Testing
@@ -210,21 +225,14 @@ src/
   DTOFactory/   builds DTOs from API arrays
   Exception/    AppException, CommunicationException
   Service/      AuthService, SiteService, PageService, BannerService,
-                ContactsService, CmsService
+                FaqService, ContactsService, CmsService
+  Locale/       LocaleProviderInterface, ConfiguredLocaleProvider
   translations/ messages.en_GB.yaml
 templates/      base + web/default (page, article, unavailable), layouts, navigation macro
 tests/          PHPUnit tests
 ```
 
-Flow: `CmsService` -> `SiteService` / `PageService` -> `AuthService` (token) + content HTTP client -> cache pool -> DTO factory -> DTO -> Twig. `ContactsService` posts directly to the API without caching. API failures are wrapped in `CommunicationException` when `throwException` is set.
-
-## Cache clearing endpoint
-
-`/lucked-me-cms-client/cache-clear` (route `lucked_me_cms_client.cache.clear`) requires the header `X-API-KEY` equal to `site_token`; otherwise it responds `403`. It runs `cache:clear` and `cache:pool:clear` (for the two bundle pools plus `cache_clear_pools`, only pools that exist) as separate processes and returns a JSON list of `{code, command, output, errors}`. Status is `200`, or `207` when any command failed. The host application must provide `bin/console`.
-
-```bash
-curl -H "X-API-KEY: $LUCKED_ME_CMS_CLIENT_SITE_TOKEN" https://example.com/lucked-me-cms-client/cache-clear
-```
+Flow: `CmsService` -> `SiteService` / `PageService` (`BannerService` and `FaqService` work the same way) -> `AuthService` (token) + content HTTP client -> cache pool -> DTO factory -> DTO -> Twig. `ContactsService` posts directly to the API without caching. API failures are wrapped in `CommunicationException` when `throwException` is set.
 
 ## Deployment
 
@@ -238,7 +246,8 @@ The bundle is deployed as part of the host application; it has no containers or 
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Every page returns 404 `Site Not Found`, even after the API is back | A failed request returns `null`, which is cached for `cache_default_lifetime` | Run `php bin/console cache:pool:clear lucked_me_cms_client.cache` in the host application |
+| Every page returns 404 `Site Not Found` | The site request fails (API unreachable, wrong URL or credentials); failures are not cached | Call `$siteService->getSite(true)` to see the reason |
+| A page, banner or FAQ stays missing after it was published | The CMS answered 404, and that answer is cached | Call the [cache clearing endpoint](#cache-clearing-endpoint) |
 | The reason for an API failure is not visible | Services swallow errors by default | Call the service with `throwException: true`, for example `$siteService->getSite(true)` |
 | SEO `<meta>` tags are missing from rendered pages | `layout.main.html.twig` defines a `seo` block that `base.html.twig` does not declare | Override `templates/bundles/LuckedMeCmsClientBundle/base.html.twig` and add `{% block seo %}{% endblock %}` inside `<head>` |
 | `Unable to write in the ".../var/cache/pro_" directory` | `cache:clear` run repeatedly inside the live kernel | Use the bundle's endpoint, which runs each command in a separate process |

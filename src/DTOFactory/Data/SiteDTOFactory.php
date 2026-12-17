@@ -25,6 +25,9 @@ readonly class SiteDTOFactory
             description: $data['description'] ?? null,
             homepage: $data['homepage'] ?? null,
             mainNavigation: $mainNavigation,
+            codeBlockHeader: $data['code_block_header'] ?? null,
+            codeBlockContent: $data['code_block_content'] ?? null,
+            codeBlockBottom: $data['code_block_bottom'] ?? null,
         );
     }
 }

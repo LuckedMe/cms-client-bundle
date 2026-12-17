@@ -19,6 +19,9 @@ readonly class SiteDTO
         public ?string $description,
         public ?string $homepage,
         public ?array $mainNavigation,
+        public ?string $codeBlockHeader,
+        public ?string $codeBlockContent,
+        public ?string $codeBlockBottom,
     ) {
     }
 }
